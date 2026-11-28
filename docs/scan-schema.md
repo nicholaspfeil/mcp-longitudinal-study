@@ -43,6 +43,7 @@ Status meanings:
 | `line` | 1-based line number (for humans; not part of identity) |
 | `rule` | key from `detect.RULES` |
 | `match_sha256` | fingerprint of the match; the credential itself is never stored |
+| `path_class` | rules v3+: `test`, `eval`, `example` or `source` (`detect.path_class`). Missing on v1/v2 lines. A label, never a filter: analysis chooses. |
 
 Facts about the scan (commit, rules version, status) live only on the scan
 line, never copied into findings, so the two files cannot disagree.

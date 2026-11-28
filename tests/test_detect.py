@@ -17,11 +17,14 @@ from __future__ import annotations
 import base64
 import unittest
 
-from scan.detect import ALLOWLIST, RULES_VERSION, scan_text
+from scan.detect import ALLOWLIST, RULES_VERSION, fingerprint, scan_text
 from scan.worklist import select_repos
 
-FAKE_AWS = "AKIA" + "QWERTYUIOPASDFGH"
-FAKE_AWS_2 = "AKIA" + "ZXCVBNMLKJHGFDSA"
+# Random-looking on purpose: since rules v3, typed-looking values such as
+# "QWERTY..." or "aaaa..." are placeholders and are (correctly) not findings.
+FAKE_AWS = "AKIA" + "Q7VLM2XP9TZR4KWB"
+FAKE_AWS_2 = "AKIA" + "ZX8CVB3NMLK5JHG1"
+FAKE_GHP = "ghp_" + "Rk3vQ9mZt7Lw2XcB8nHs4PdJ6yFgA1eKuV0o"
 
 
 def fake_pem(seed: int, kind: str = "RSA ", width: int = 64, newline: str = "\n") -> str:
@@ -55,7 +58,7 @@ class LineRules(unittest.TestCase):
         self.assertEqual(len(found), 1)
 
     def test_two_rules_on_one_line(self):
-        line = f"{FAKE_AWS} ghp_{'a' * 36}\n"
+        line = f"{FAKE_AWS} {FAKE_GHP}\n"
         rules = sorted(f["rule"] for f in scan_text(line, "a.py"))
         self.assertEqual(rules, ["aws_access_key_id", "github_token"])
 
@@ -124,6 +127,69 @@ class PrivateKeys(unittest.TestCase):
     def test_mismatched_begin_and_end_types_do_not_pair(self):
         text = fake_pem(1, kind="RSA ").replace("END RSA ", "END EC ")
         self.assertEqual(scan_text(text, "a"), [])
+
+
+class Placeholders(unittest.TestCase):
+    """Rules version 3: values a person typed are not credentials (session 18).
+
+    Each case is a pattern the 2026-11-28 audit found at scale.
+    """
+
+    def assertNotFinding(self, value):
+        self.assertEqual(scan_text(f'key = "{value}"\n', "src/config.py"), [], value)
+
+    def test_repeated_characters(self):
+        self.assertNotFinding("ghp_" + "x" * 36)
+        self.assertNotFinding("AKIA" + "X" * 16)
+
+    def test_placeholder_words(self):
+        self.assertNotFinding("sk_live_" + "yourSecretKeyGoesHere123")
+        self.assertNotFinding("AKIA" + "EXAMPLE7KQ2ZRT9P")
+
+    def test_keyboard_and_counting_runs(self):
+        self.assertNotFinding("AKIA" + "QWERTYUIOPASDFGH")
+        self.assertNotFinding("AKIA" + "1234567890ABCDEF")
+
+    def test_generated_alternating_shapes(self):
+        self.assertNotFinding("AIza" + "Ab1Cd2Ef3Gh4Ij5Kl6Mn7Op8Qr9St0Uv1Wx2Y")
+
+    def test_all_capitals_aws_key_is_still_a_finding(self):
+        """About 1 real AWS key in 180 has no digits after AKIA. Keep them."""
+        found = scan_text("AKIA" + "QVLMXPTZRKWBNDHG\n", "a.py")
+        self.assertEqual(len(found), 1)
+
+    def test_slack_needs_the_real_format(self):
+        self.assertNotFinding("xoxb-" + "your-bot-token-here")
+        real_shape = "xoxb-" + "73920481562-48201937465-" + "Qk7vLm2Xp9TzR4kWbN8cHs3D"
+        found = scan_text(real_shape + "\n", "a.py")
+        self.assertEqual([f["rule"] for f in found], ["slack_token"])
+
+    def test_placeholder_private_key(self):
+        doc = ("-----BEGIN PRIVATE KEY-----\n" + "A" * 64 + "\n" + "A" * 64
+               + "\n-----END PRIVATE KEY-----")
+        self.assertEqual(scan_text(doc, "README.md"), [])
+
+    def test_real_looking_values_survive_unchanged(self):
+        """v3 must not change the fingerprint of anything it still reports."""
+        found = scan_text(f"{FAKE_AWS}\n", "a.py")[0]
+        self.assertEqual(found["match_sha256"], fingerprint(FAKE_AWS))
+
+
+class PathClass(unittest.TestCase):
+    """v3 labels where a finding is. It never drops a finding for its path."""
+
+    def test_labels(self):
+        cases = {
+            "src/__tests__/redact.test.ts": "test",
+            "tests/fixtures/keys.json": "test",
+            "evals/locomo/data.json": "eval",
+            "docs/example-config.yaml": "example",
+            "src/server.py": "source",
+        }
+        for path, label in cases.items():
+            found = scan_text(f"{FAKE_AWS}\n", path)
+            self.assertEqual(len(found), 1, path)       # still a finding...
+            self.assertEqual(found[0]["path_class"], label, path)   # ...labelled
 
 
 class WorkList(unittest.TestCase):
