@@ -1,0 +1,78 @@
+name: Precision audit
+
+# Measures how many detector findings are false alarms, per candidate filter,
+# so rules changes are decided from evidence. See scan/precision_audit.py.
+#
+# Runs HERE and never on a laptop: it clones every repo with a finding, and
+# some ship attack-example files that antivirus (rightly) quarantines. A
+# runner is a throwaway VM, so those files never touch a real machine.
+#
+# Triggers: by hand from the Actions tab, or automatically when the audit
+# code itself changes (so a pushed fix gets measured without anyone clicking).
+# The commit is a small Markdown file of totals in docs/audits/.
+
+on:
+  workflow_dispatch:
+    inputs:
+      limit:
+        description: "Audit only the first N repos (blank = all). For smoke tests."
+        required: false
+        default: ""
+  push:
+    branches: [main]
+    paths:
+      - scan/precision_audit.py
+      - .github/workflows/precision-audit.yml
+
+permissions:
+  contents: write
+
+concurrency:
+  group: precision-audit
+  cancel-in-progress: true
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - run: pip install -r requirements.txt
+
+      - name: Detector regression tests
+        run: python -m unittest discover tests -v
+
+      - name: Audit
+        run: |
+          LIMIT_ARG=""
+          if [ -n "${{ inputs.limit }}" ]; then LIMIT_ARG="--limit ${{ inputs.limit }}"; fi
+          python -u -m scan.precision_audit $LIMIT_ARG
+
+      - name: Commit the report
+        run: |
+          git config user.name  "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/audits
+          if git diff --staged --quiet; then
+            echo "Nothing new to commit."
+            exit 0
+          fi
+          git commit -m "Precision audit report"
+          for attempt in 1 2 3 4 5; do
+            if git push; then
+              echo "Pushed on attempt $attempt."
+              exit 0
+            fi
+            echo "Push rejected; rebasing onto origin/main and retrying."
+            git pull --rebase --autostash origin main || exit 1
+            sleep $((attempt * 3))
+          done
+          echo "Could not push after 5 attempts."
+          exit 1

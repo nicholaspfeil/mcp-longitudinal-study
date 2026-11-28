@@ -878,3 +878,20 @@ Open: re-run the precision audit as a manual Actions workflow (never local),
 then design rules v3 from its counts. Research decisions still Nicholas's:
 the death rule N, the definition of "fixed", and a disclosure policy for live
 keys.
+
+## Session 18 - 2026-11-28 (precision audit moved to Actions)
+
+Status check: the 11-23 snapshot, the 11-23 repo check and the 11-24 scan all
+ran on schedule and succeeded. The scan covered 2,769 repos (only repos that
+changed or are new), still under rules v2. No Defender detections since
+2026-11-17. The precision audit is now `scan/precision_audit.py` with its own
+workflow (`precision-audit.yml`, manual or on push of the audit code). It
+refuses to run off Actions, sweeps its clones, and commits a totals-only
+report to `docs/audits/`. On purpose, the report never names a repo or file:
+a match that survives every filter is a likely REAL key, and the repo is
+public. 37 tests pass. Open: read the audit report, then write rules v3.
+**Ethics question for Nicholas:** the committed findings files already list
+repo + file + rule for every match, publicly. Once v3 separates real-looking
+keys from fakes, that becomes a public map of probably-live credentials.
+Needs a decision before v3 ships (options: commit only fingerprints and rule,
+keep file paths out of the public repo, or delay publication).
