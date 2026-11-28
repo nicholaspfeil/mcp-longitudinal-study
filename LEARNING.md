@@ -262,3 +262,22 @@ Format: **concept** — why it matters here — where to start.
   people's code will download attack examples too (prompt-injection corpora,
   exploit test cases). Antivirus is right to flag them. The fix is *where* you
   run the work (a throwaway CI machine), not turning protection off.
+
+---
+
+## Session 18 - 2026-11-28 (rules v3)
+
+- [ ] **Precision, recall and base rates** - precision = of the things you
+  flagged, how many were real; recall = of the real things, how many you
+  flagged. Our v2 detector flagged 4,219 matches and roughly 92% were fakes.
+  Look up the *base rate fallacy*: when real leaks are rare and fake keys are
+  everywhere (every secret-redaction tool ships test fixtures), even a
+  pattern that is "usually right" floods you with false alarms. Read
+  `docs/audits/precision-20261128T225718Z.md` and work out precision yourself.
+
+- [ ] **Label, don't filter** - v3 drops fake *values* (it is confident they
+  are not credentials) but only *labels* suspicious *places* (`path_class`).
+  Dropping a finding is a decision you can't take back once a year of data is
+  collected; a label lets every later analysis choose. Look up "measurement
+  vs. analysis decisions" and *sensitivity analysis*: running the same study
+  with and without test files and showing the answer doesn't depend on it.
