@@ -262,3 +262,33 @@ Format: **concept** — why it matters here — where to start.
   people's code will download attack examples too (prompt-injection corpora,
   exploit test cases). Antivirus is right to flag them. The fix is *where* you
   run the work (a throwaway CI machine), not turning protection off.
+
+---
+
+## Session 19 - 2026-11-29 (Measurement A: security contact)
+
+- [ ] **Coordinated disclosure** - when someone finds a vulnerability, they
+  tell the maintainer privately first and give them time to fix it before
+  going public. A `SECURITY.md` file says *how* to do that. Read the CERT
+  Guide to Coordinated Vulnerability Disclosure (free online), and look up
+  why "full disclosure" (publish immediately) exists as the alternative. RQ2
+  depends on this distinction.
+
+- [ ] **Community health files and the default `.github` repository** - GitHub
+  looks for `SECURITY.md` in `.github/`, the root, then `docs/`, and if a
+  repo has none it shows the owner's default from a repo literally named
+  `.github`. Our clone can't see that default, so Measurement A can only
+  *under-count*. Knowing which way a measurement is biased is almost as good
+  as having no bias. Look up *measurement bias* and *lower bounds*.
+
+- [ ] **Tests as a specification** - `tests/test_contact.py` was written
+  *before* the function it tests. The tests are the definition of "correct",
+  and you're done when they pass. Look up *test-driven development (TDD)* and
+  the "red, green, refactor" loop. Run `python -m unittest tests.test_contact -v`
+  now: every test is red, which is the point.
+
+- [ ] **Mocking** - `tests/test_run_scan.py` replaces `subprocess.run` with a
+  fake (`unittest.mock.patch`) so it can test `scan_one` without cloning
+  anything. Read the `unittest.mock` docs, especially `patch.object`,
+  `return_value` and `side_effect` (make the fake raise an error, to prove
+  the real code survives it).

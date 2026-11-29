@@ -23,6 +23,7 @@ import argparse
 import json
 from pathlib import Path
 
+from scan.contact import CONTACT_VERSION
 from scan.detect import RULES_VERSION
 
 REPO_STATE_DIR = Path("data/repo-state")
@@ -59,7 +60,8 @@ def load_scan_history() -> list[dict]:
 
 
 def select_repos(liveness: list[dict], scan_history: list[dict],
-                 rules_version: int = RULES_VERSION) -> list[str]:
+                 rules_version: int = RULES_VERSION,
+                 contact_version: int = CONTACT_VERSION) -> list[str]:
     """Return the repository URLs to scan this week.
 
     Written by Claude at Nicholas's request (session 15), with a line-by-line
@@ -105,10 +107,18 @@ def select_repos(liveness: list[dict], scan_history: list[dict],
     # repo is re-scanned once under the new rules -- the re-scan policy in
     # scan/detect.py. Without this, a rule change would only ever reach repos
     # whose code happened to change, and the series would mix versions.
+    #
+    # Same for Measurement A (session 19): a scan line counts only if the
+    # contact detector also ran at its current version. Lines from before it
+    # existed have no "contact_version" at all, so .get() reads None and the
+    # repo is re-scanned once -- the backfill that gives every live repo an
+    # observation, not just the ones whose code happens to change.
     already_scanned = {
         (row["repository_url"], row["commit_sha"])
         for row in scan_history
-        if row["status"] == "scanned" and row["rules_version"] == rules_version
+        if row["status"] == "scanned"
+        and row["rules_version"] == rules_version
+        and row.get("contact_version") == contact_version
     }
 
     to_scan: set[str] = set()

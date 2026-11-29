@@ -18,6 +18,7 @@ import base64
 import unittest
 
 from scan.detect import ALLOWLIST, RULES_VERSION, scan_text
+from scan.contact import CONTACT_VERSION
 from scan.worklist import select_repos
 
 FAKE_AWS = "AKIA" + "QWERTYUIOPASDFGH"
@@ -137,9 +138,9 @@ class WorkList(unittest.TestCase):
         {"repository_url": "D", "reachable": True, "head_sha": "d1"},
     ]
     HISTORY = [
-        {"repository_url": "A", "commit_sha": "a1", "status": "timeout", "rules_version": RULES_VERSION},
-        {"repository_url": "B", "commit_sha": "b1", "status": "scanned", "rules_version": RULES_VERSION},
-        {"repository_url": "D", "commit_sha": "d1", "status": "scanned", "rules_version": RULES_VERSION},
+        {"repository_url": "A", "commit_sha": "a1", "status": "timeout", "rules_version": RULES_VERSION, "contact_version": CONTACT_VERSION},
+        {"repository_url": "B", "commit_sha": "b1", "status": "scanned", "rules_version": RULES_VERSION, "contact_version": CONTACT_VERSION},
+        {"repository_url": "D", "commit_sha": "d1", "status": "scanned", "rules_version": RULES_VERSION, "contact_version": CONTACT_VERSION},
     ]
 
     def test_first_run_scans_every_live_repo_once(self):
@@ -153,6 +154,15 @@ class WorkList(unittest.TestCase):
     def test_rules_bump_rescans_unchanged_repos(self):
         """D is unchanged, but was scanned by an older detector: scan it again."""
         older = [dict(r, rules_version=RULES_VERSION - 1) for r in self.HISTORY]
+        self.assertEqual(select_repos(self.LIVENESS, older), ["A", "B", "D"])
+
+    def test_lines_from_before_measurement_a_are_rescanned(self):
+        """Session 19 backfill: old lines have no contact_version key at all."""
+        old = [{k: v for k, v in r.items() if k != "contact_version"} for r in self.HISTORY]
+        self.assertEqual(select_repos(self.LIVENESS, old), ["A", "B", "D"])
+
+    def test_contact_bump_rescans_unchanged_repos(self):
+        older = [dict(r, contact_version=CONTACT_VERSION - 1) for r in self.HISTORY]
         self.assertEqual(select_repos(self.LIVENESS, older), ["A", "B", "D"])
 
 

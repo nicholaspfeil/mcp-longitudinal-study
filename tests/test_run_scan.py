@@ -61,5 +61,32 @@ class WhereItRuns(unittest.TestCase):
         self.assertTrue(all(u.startswith("https://github.com/") for u in urls))
 
 
+class MeasurementAWiring(unittest.TestCase):
+    """scan_one with git mocked out: no network, no clone."""
+
+    def run_scan_one(self, contact_result):
+        ok = mock.Mock(returncode=0, stdout="abc123\n", stderr="")
+        with mock.patch.object(run_scan.subprocess, "run", return_value=ok), \
+             mock.patch.object(run_scan, "scan_repo", return_value=[]), \
+             mock.patch.object(run_scan, "find_security_contact", **contact_result):
+            line, _ = run_scan.scan_one("https://example.invalid/r")
+        return line
+
+    def test_fields_land_on_the_scan_line(self):
+        fields = {"security_policy_path": "SECURITY.md", "security_policy_template": False,
+                  "security_policy_channel": True, "readme_security_contact": False}
+        line = self.run_scan_one({"return_value": fields})
+        self.assertEqual(line["status"], "scanned")
+        self.assertEqual(line["contact_version"], run_scan.CONTACT_VERSION)
+        self.assertEqual({k: line[k] for k in fields}, fields)
+
+    def test_a_contact_bug_never_costs_the_credential_line(self):
+        line = self.run_scan_one({"side_effect": ValueError("boom")})
+        self.assertEqual(line["status"], "scanned")
+        self.assertEqual(line["n_findings"], 0)
+        self.assertIsNone(line["contact_version"])
+        self.assertTrue(all(line[k] is None for k in run_scan.CONTACT_FIELDS))
+
+
 if __name__ == "__main__":
     unittest.main()

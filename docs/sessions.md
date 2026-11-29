@@ -895,3 +895,34 @@ repo + file + rule for every match, publicly. Once v3 separates real-looking
 keys from fakes, that becomes a public map of probably-live credentials.
 Needs a decision before v3 ships (options: commit only fingerprints and rule,
 keep file paths out of the public repo, or delay publication).
+
+## Session 19 - 2026-11-29 (Measurement A: security contact, scaffolded)
+
+Branch `security-contact` (from main; not merged, nothing pushed to main).
+Nicholas set the working rules back to CLAUDE.md: he writes detector logic,
+Claude writes plumbing, schema changes are proposed first, and no full scans
+run locally. He then said "do it to the best of your judgment" on the four
+open choices, so Claude decided: (1) in-repo policy only, with org-level
+`.github` defaults and private vulnerability reporting as possible LATER
+fields, so the measurement under-counts and says so; (2) README contact
+recorded as its own lower-confidence field; (3) new fields on the scan line,
+not a new file, because the answer is a function of the commit; (4) its own
+counter, `CONTACT_VERSION`, independent of `RULES_VERSION`. What exists:
+`scan/contact.py` (constants, and a `find_security_contact` stub whose
+docstring is the spec); `tests/test_contact.py` (27 tests, including
+must-not-match cases), proven satisfiable against a throwaway reference
+implementation that was NOT committed; the wiring in `run_scan.scan_one`
+(own try, so a contact bug can't cost the credential line, plus a failure
+count in the run summary); `select_repos` now also needs the current
+`contact_version`, so merging triggers one full re-scan (backfill); and the
+schema in `docs/scan-schema.md`. Locally on the safe list with the reference:
+3 of 4 vendor repos have a root SECURITY.md with a channel; Cloudflare has
+none in-repo (likely an org default, which is the expected under-count).
+GitHub's docs confirm the precedence (.github, root, docs) but don't state
+accepted extensions/case or show the template text, so `TEMPLATE_MARKER` is
+unverified. Open, in order: Nicholas writes `find_security_contact` until
+`python -m unittest tests.test_contact -v` passes; Claude reviews; smoke run
+on Actions (limit 5, commit off); merge with his OK. Also still open: branch
+`rules-v3` (rules v3, 46 tests) waits on the decision about publishing file
+paths in findings; merging A and v3 together saves one full re-scan.
+Measurement B not started (investigation first, after A is merged).

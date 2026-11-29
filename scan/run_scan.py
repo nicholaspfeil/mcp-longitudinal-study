@@ -41,6 +41,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from scan.check_repos import USER_AGENT
+from scan.contact import CONTACT_FIELDS, CONTACT_VERSION, find_security_contact
 from scan.detect import RULES_VERSION, scan_repo
 from scan.worklist import load_latest_liveness, load_scan_history, select_repos
 
@@ -138,6 +139,12 @@ def scan_one(url: str) -> tuple[dict, list[dict]]:
         "status": None,
         "n_findings": None,
         "error": None,
+        # Measurement A (scan/contact.py). All None unless the repo was
+        # scanned AND the contact detector ran cleanly; None means "not
+        # measured", never "no policy". contact_version None makes the work
+        # list pick the repo up again next week.
+        "contact_version": None,
+        **dict.fromkeys(CONTACT_FIELDS),
     }
     findings: list[dict] = []
     workdir = Path(tempfile.mkdtemp(prefix=TEMP_PREFIX))
@@ -186,6 +193,15 @@ def scan_one(url: str) -> tuple[dict, list[dict]]:
         # Only the link fields plus what scan_text returned. Facts about the
         # scan (commit, rules version) live on the scan line alone.
         findings = [{"repository_url": url, "observed_at": observed_at, **f} for f in found]
+
+        # Measurement A on the same checkout. Its own try: a bug in it must
+        # never cost the credential observation above, which is already done.
+        try:
+            contact = find_security_contact(checkout)
+            line.update({k: contact[k] for k in CONTACT_FIELDS})
+            line["contact_version"] = CONTACT_VERSION
+        except Exception:  # noqa: BLE001 - fields stay None; retried next week
+            pass
 
     except subprocess.TimeoutExpired:
         line["status"] = "timeout"
@@ -264,6 +280,7 @@ def main() -> None:
 
     counts: dict[str, int] = {}
     total_findings = 0
+    contact_failed = 0   # scanned, but Measurement A raised: must stay near 0
     started = time.time()
     with scans_tmp.open("w", encoding="utf-8") as scans_out, \
          findings_tmp.open("w", encoding="utf-8") as findings_out:
@@ -273,6 +290,8 @@ def main() -> None:
                 for f in findings:
                     findings_out.write(json.dumps(f, ensure_ascii=False) + "\n")
                 counts[line["status"]] = counts.get(line["status"], 0) + 1
+                if line["status"] == "scanned" and line["contact_version"] is None:
+                    contact_failed += 1
                 total_findings += len(findings)
 
                 if i % 50 == 0 or i == len(mine):
@@ -288,6 +307,7 @@ def main() -> None:
     for status, n in sorted(counts.items(), key=lambda kv: -kv[1]):
         print(f"  {status:<12} {n:>6,}")
     print(f"  findings     {total_findings:>6,}")
+    print(f"  contact detector failed on {contact_failed:,} scanned repo(s)")
     print(f"  took {(time.time() - started) / 60:.1f} min")
 
     left = sweep_leftovers()
