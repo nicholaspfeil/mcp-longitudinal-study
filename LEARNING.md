@@ -169,7 +169,6 @@ Format: **concept** — why it matters here — where to start.
   near-instant on large sets because sets are hash tables, which is why
   comparing 30,000 names takes no measurable time.
 
-
 ---
 
 ## Session 15 - 2026-10-06 (scan pipeline design)
@@ -265,16 +264,6 @@ Format: **concept** — why it matters here — where to start.
 
 ---
 
-## Session 20 - 2026-12-23 (a safety limit that went stale)
-
-- [ ] **Limits that are right today and wrong next month** - `MAX_PAGES = 1000`
-  was a sensible guard in September (300 pages). The data grew 7% a week and
-  passed it in December. Any hard-coded number about *size* (page limits,
-  timeouts, file-size caps, the 100 MB push limit from session 16) needs
-  either a lot of headroom or a warning before it's reached. Look up
-  *capacity planning* and *growth rates*: at +70 pages/week, how many weeks
-  until the 120-minute job timeout? Work it out from the comment in
-  `scan/fetch_registry.py`.
 ## Session 18 - 2026-11-28 (rules v3)
 
 - [ ] **Precision, recall and base rates** - precision = of the things you
@@ -291,3 +280,46 @@ Format: **concept** — why it matters here — where to start.
   collected; a label lets every later analysis choose. Look up "measurement
   vs. analysis decisions" and *sensitivity analysis*: running the same study
   with and without test files and showing the answer doesn't depend on it.
+
+---
+
+## Session 19 - 2026-11-29 (Measurement A: security contact)
+
+- [ ] **Coordinated disclosure** - when someone finds a vulnerability, they
+  tell the maintainer privately first and give them time to fix it before
+  going public. A `SECURITY.md` file says *how* to do that. Read the CERT
+  Guide to Coordinated Vulnerability Disclosure (free online), and look up
+  why "full disclosure" (publish immediately) exists as the alternative. RQ2
+  depends on this distinction.
+
+- [ ] **Community health files and the default `.github` repository** - GitHub
+  looks for `SECURITY.md` in `.github/`, the root, then `docs/`, and if a
+  repo has none it shows the owner's default from a repo literally named
+  `.github`. Our clone can't see that default, so Measurement A can only
+  *under-count*. Knowing which way a measurement is biased is almost as good
+  as having no bias. Look up *measurement bias* and *lower bounds*.
+
+- [ ] **Tests as a specification** - `tests/test_contact.py` was written
+  *before* the function it tests. The tests are the definition of "correct",
+  and you're done when they pass. Look up *test-driven development (TDD)* and
+  the "red, green, refactor" loop. Run `python -m unittest tests.test_contact -v`
+  now: every test is red, which is the point.
+
+- [ ] **Mocking** - `tests/test_run_scan.py` replaces `subprocess.run` with a
+  fake (`unittest.mock.patch`) so it can test `scan_one` without cloning
+  anything. Read the `unittest.mock` docs, especially `patch.object`,
+  `return_value` and `side_effect` (make the fake raise an error, to prove
+  the real code survives it).
+
+---
+
+## Session 20 - 2026-12-23 (a safety limit that went stale)
+
+- [ ] **Limits that are right today and wrong next month** - `MAX_PAGES = 1000`
+  was a sensible guard in September (300 pages). The data grew 7% a week and
+  passed it in December. Any hard-coded number about *size* (page limits,
+  timeouts, file-size caps, the 100 MB push limit from session 16) needs
+  either a lot of headroom or a warning before it's reached. Look up
+  *capacity planning* and *growth rates*: at +70 pages/week, how many weeks
+  until the 120-minute job timeout? Work it out from the comment in
+  `scan/fetch_registry.py`.

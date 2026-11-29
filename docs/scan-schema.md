@@ -23,6 +23,24 @@ clean, had findings, or failed. A missing line means "not attempted", never
 | `n_findings` | number of findings; meaningful only when `status == "scanned"` |
 | `error` | error message for non-`scanned` statuses, else `null` |
 
+### Measurement A fields - security contact (from 2026-11-29, `scan/contact.py`)
+
+Added in session 19. Additive: lines written before then don't have these keys
+at all, and a missing key means **not measured**, never "no policy". All are
+`null` unless `status == "scanned"` and the contact detector ran cleanly.
+
+| field | meaning |
+|---|---|
+| `contact_version` | `contact.CONTACT_VERSION`, the contact detector's own counter (independent of `rules_version`). `null` = not measured; the work list then re-scans the repo |
+| `security_policy_path` | policy file found in the repo, at its real path and capitalisation (`.github/SECURITY.md`, `security.txt`...), or `null` if none. Looks only in `.github/`, the root and `docs/`, in that order (GitHub's documented precedence) |
+| `security_policy_template` | `true` if the policy is still GitHub's unedited template; `null` when there's no policy |
+| `security_policy_channel` | `true` if the policy contains an email or URL; `null` when there's no policy |
+| `readme_security_contact` | `true` if a root README has a security heading with an email/URL in that section, or a "report a vulnerability" paragraph with one. Lower confidence than the policy fields |
+
+What this does **not** see, so it can only under-count: org-level default
+policies (the owner's `.github` repository) and GitHub's private
+vulnerability reporting toggle. Both, if measured later, get their own fields.
+
 Status meanings:
 
 - `scanned` - the scan completed. "Clean" is `scanned` with `n_findings == 0`;
