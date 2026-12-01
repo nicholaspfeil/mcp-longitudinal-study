@@ -134,3 +134,39 @@ error that makes fixes look faster than they are.
 it flags things that are fine. Low recall = it misses things that aren't.
 Published MCP scanners score badly on both, which is why we favour a few
 reliable checks over many unreliable ones.
+
+## Repo-jacking (Measurement C, session 20)
+
+**Repo-jacking** — taking over a GitHub URL whose owner account was deleted:
+register the now-free username, create a repo with the same name, and
+everything that still points at the old URL now gets your code. We measure
+exposure to it; we never do it.
+
+**Owner** — the part of `github.com/<owner>/<repo>` before the slash: a user
+or an organization account.
+
+**Namespace retirement** — GitHub's protection: when a popular repository's
+owner is renamed or deleted, GitHub may permanently block that owner/repo
+name from being recreated. Why `owner_missing` is an upper bound, not a count
+of definitely-hijackable entries.
+
+**Redirect** — when a repository is renamed or moved, GitHub keeps answering
+the old address by pointing to the new one. git follows redirects quietly.
+
+**GraphQL** — a way of asking an API for exactly the fields you want, and
+for many things in one request. We use it because one query can ask about 50
+owners, and the Actions token only allows 1,000 requests an hour.
+
+**Rate limit** — the API's cap on how many requests one token can make per
+hour. Go over it and requests are refused until the window resets.
+
+**Canary** — a known answer asked every run to check the instrument still
+works (named after canaries in coal mines). Ours is a repository we know was
+moved: if it stops coming back as moved, we can no longer detect `redirected`.
+
+**Run artifact** — a file a GitHub Actions run keeps for download after it
+finishes. On a public repository anyone signed in can download it, which is
+why ours is encrypted.
+
+**Upper bound** — a number the true value cannot exceed. Measurement A can
+only under-count (a lower bound); `owner_missing` can only over-count.

@@ -39,7 +39,7 @@ SLEEP_BETWEEN_PAGES = 1.0  # seconds. We are never in a hurry.
 # Was 1000 until 2026-12-23. The registry grows ~7,000 entries (~70 pages) a
 # week; on 12-15 a walk took 929 pages, and on 12-21 the real walk passed 1000,
 # so the rail killed a healthy run and that week's snapshot was lost (session
-# 20). 10,000 pages = 1,000,000 entries: years of headroom at today's growth.
+# 21). 10,000 pages = 1,000,000 entries: years of headroom at today's growth.
 # Long before that, the job's 120-minute timeout (snapshot.yml) is the real
 # limit: ~1.06 s per page means ~6,700 pages. WARN_PAGES flags both early.
 MAX_PAGES = 10_000

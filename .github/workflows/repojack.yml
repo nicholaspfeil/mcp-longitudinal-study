@@ -1,0 +1,165 @@
+name: Weekly repo-jacking check
+
+# Measurement C (scan/repojack.py). For registry entries whose repository the
+# weekly repository check found unreachable, asks GitHub whether the OWNER
+# account still exists. Downloads no code. ~130 GraphQL queries, a few minutes.
+#
+# Its own workflow rather than a step in repo-check.yml, so that:
+#   - a bug here can never cost the Tier 2 observation (separate job, separate
+#     commit), and repo-check.yml stays exactly as it was;
+#   - it can be re-run on its own against the committed Tier 2 file;
+#   - it has its own dead man's switch.
+#
+# PUBLICATION: only totals are committed (data/repojack/totals-*.json). The
+# per-entry rows name exposed owners -- a target list -- and this repository
+# is public, and so are its run logs and artifacts (any signed-in GitHub user
+# can download an artifact of a public repo). So the rows are ENCRYPTED with
+# the REPOJACK_KEY secret before being kept as an artifact, and if the secret
+# is not set they are deleted, not uploaded. See docs/ethics.md.
+
+on:
+  # Runs when the weekly repository check finishes. Only fires from the copy
+  # of this file on the default branch, so nothing runs before a merge.
+  workflow_run:
+    workflows: ["Weekly repository check"]
+    types: [completed]
+
+  workflow_dispatch:
+    inputs:
+      limit:
+        description: "Check only the first N unreachable entries (blank = all). A limited run never commits."
+        required: false
+        default: ""
+      commit:
+        description: "Commit the totals. Untick for a smoke test."
+        type: boolean
+        required: false
+        default: true
+
+  # Smoke test whenever the code changes (same pattern as precision-audit.yml).
+  # Never commits.
+  push:
+    paths:
+      - "scan/repojack.py"
+      - ".github/workflows/repojack.yml"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: repojack
+  cancel-in-progress: false
+
+jobs:
+  check:
+    # After a FAILED repository check there is no new Tier 2 file; skip, and
+    # let the missing check-in raise the alarm.
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v5
+        with:
+          # On workflow_run, take main as it is NOW, i.e. including the Tier 2
+          # file the repository check just pushed.
+          ref: ${{ github.event_name == 'workflow_run' && 'main' || '' }}
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install pinned dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run the classifier's tests first
+        run: python -m unittest tests.test_repojack -v
+
+      - name: Check owners of unreachable repositories
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          LIMIT="${{ github.event_name == 'push' && '50' || inputs.limit }}"
+          if [ -n "$LIMIT" ]; then
+            echo "SMOKE TEST: checking only $LIMIT entries."
+            python -u -m scan.repojack --limit "$LIMIT" --rows-out "$RUNNER_TEMP/repojack-rows.jsonl"
+          else
+            python -u -m scan.repojack --rows-out "$RUNNER_TEMP/repojack-rows.jsonl"
+          fi
+
+      - name: Encrypt the per-entry rows
+        id: encrypt
+        env:
+          REPOJACK_KEY: ${{ secrets.REPOJACK_KEY }}
+        run: |
+          ROWS="$RUNNER_TEMP/repojack-rows.jsonl"
+          if [ -z "$REPOJACK_KEY" ]; then
+            echo "No REPOJACK_KEY secret set: deleting the per-entry rows instead of"
+            echo "uploading them. Only totals are kept this week."
+            rm -f "$ROWS"
+            exit 0
+          fi
+          openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt \
+            -in "$ROWS" -out "$ROWS.enc" -pass env:REPOJACK_KEY
+          rm -f "$ROWS"
+          echo "encrypted=true" >> "$GITHUB_OUTPUT"
+
+      - name: Keep the encrypted rows as a run artifact
+        # (hashFiles can't see RUNNER_TEMP, hence the step output.)
+        if: steps.encrypt.outputs.encrypted == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: repojack-rows-encrypted
+          path: ${{ runner.temp }}/repojack-rows.jsonl.enc
+          retention-days: 90
+
+      - name: Commit the totals
+        # Scheduled (workflow_run) runs always commit; manual runs commit
+        # unless unticked; limited runs and pushes never do. See repo-check.yml
+        # for why the condition is spelled out instead of `inputs.commit`.
+        if: >-
+          github.event_name == 'workflow_run' ||
+          (github.event_name == 'workflow_dispatch' && inputs.commit && inputs.limit == '')
+        run: |
+          git config user.name  "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/repojack
+          if git diff --staged --quiet; then
+            echo "No new observation to commit."
+            exit 0
+          fi
+          git commit -m "Weekly repo-jacking check ($(date -u '+%Y-%m-%dT%H:%MZ'))"
+          for attempt in 1 2 3 4 5; do
+            if git push origin HEAD:main; then
+              echo "Pushed on attempt $attempt."
+              exit 0
+            fi
+            echo "Push rejected; rebasing onto origin/main and retrying."
+            git pull --rebase --autostash origin main || exit 1
+            sleep $((attempt * 3))
+          done
+          echo "Could not push after 5 attempts."
+          exit 1
+
+      - name: Check in with the dead man's switch
+        if: success() && github.event_name == 'workflow_run'
+        env:
+          HEALTHCHECK_URL_REPOJACK: ${{ secrets.HEALTHCHECK_URL_REPOJACK }}
+        run: |
+          if [ -z "$HEALTHCHECK_URL_REPOJACK" ]; then
+            echo "No HEALTHCHECK_URL_REPOJACK secret set - skipping check-in."
+          else
+            curl -fsS -m 10 --retry 3 "$HEALTHCHECK_URL_REPOJACK" && echo "Checked in."
+          fi
+
+      - name: Report failure to the dead man's switch
+        if: failure() && github.event_name == 'workflow_run'
+        env:
+          HEALTHCHECK_URL_REPOJACK: ${{ secrets.HEALTHCHECK_URL_REPOJACK }}
+        run: |
+          if [ -n "$HEALTHCHECK_URL_REPOJACK" ]; then
+            curl -fsS -m 10 --retry 3 "${HEALTHCHECK_URL_REPOJACK%/}/fail" && echo "Reported failure."
+          fi

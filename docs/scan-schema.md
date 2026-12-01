@@ -78,3 +78,69 @@ line, never copied into findings, so the two files cannot disagree.
 Repositories whose HEAD has not changed since their last successful scan are
 not re-scanned and get no new line: the code is byte-identical, and the
 liveness file records that the commit did not change.
+
+---
+
+# Measurement C - repo-jacking exposure (from 2026-12-01, `scan/repojack.py`)
+
+Input: the newest Tier 2 file (`data/repo-state/repos-*.jsonl`). Only entries
+with `reachable: false` and a `github.com/<owner>/<repo>` URL are checked.
+Version counter: `REPOJACK_VERSION` (bump on any change to selection,
+lookups or classifier).
+
+## `data/repojack/totals-<timestamp>.json` - one object per run, COMMITTED
+
+Totals only. Never contains an owner, repository, URL or server name.
+
+| field | meaning |
+|---|---|
+| `observed_at` | when this run started (UTC) |
+| `repojack_version` | `REPOJACK_VERSION` |
+| `mode` | `graphql` (Actions) or `rest-smoke` (local try-out; never in `data/`) |
+| `state_file`, `state_observed_at` | which Tier 2 observation was the input |
+| `entries_in_state`, `unreachable_in_state` | size of that file, and how many were unreachable |
+| `skipped_not_github` | unreachable entries not on github.com (not checkable) |
+| `limit` | null for a full run |
+| `checked` | entries classified |
+| `owners_looked_up` | distinct owners asked about (case-insensitive) |
+| `counts` | entries per classification (all six keys always present) |
+| `owner_missing_unique_owners` | distinct owners behind `owner_missing` |
+| `by_tier2_reason` | `counts` split by why Tier 2 called it unreachable (`not_found`, `auth_wanted`, `timeout`, `other`) |
+| `canary_redirect_followed` | did the known-moved canary repo come back as moved? If not `true`, `redirected` is not detectable this run |
+| `api_requests`, `elapsed_seconds` | cost of the run |
+
+A run where more than 10% of lookups failed writes **no** totals file and
+exits non-zero: it is not an observation.
+
+### Classifications
+
+| class | meaning | exposed? |
+|---|---|---|
+| `owner_missing` | owner account does not exist (GitHub says not found) | **upper bound**: registrable unless GitHub retired the name |
+| `owner_name_invalid` | owner missing, but the name breaks GitHub's username rules | no |
+| `repo_missing_owner_exists` | owner exists, repo gone or private | not now; would be if the owner is deleted |
+| `redirected` | repo resolves under a different owner/name (`redirect_to`) | no (owner exists) |
+| `ok` | repo resolves at the same owner/name (Tier 2 blip, or made public again) | no |
+| `error` | a lookup failed; unknown | never counted as exposed |
+
+## Per-entry rows - NOT committed (encrypted run artifact)
+
+One JSON line per checked entry. They name exposed owners, so they are a
+target list and never go in this public repository (the code refuses
+`--rows-out` under `data/`). On Actions they are encrypted with the
+`REPOJACK_KEY` secret and kept 90 days as the artifact
+`repojack-rows-encrypted`; with no secret set they are deleted.
+
+| field | meaning |
+|---|---|
+| `name`, `repository_url` | the registry entry |
+| `owner`, `repo` | parsed from the URL, original case |
+| `tier2_reason` | as in `by_tier2_reason` |
+| `owner_found`, `owner_type` | `true`/`false`/`null` (lookup failed); `User`/`Organization` |
+| `repo_found`, `name_with_owner` | same for the repo; current `owner/name` if found |
+| `classification`, `redirect_to` | from `classify_entry` |
+| `observed_at`, `repojack_version` | as in totals |
+
+Decrypt (locally, after downloading the artifact):
+
+    openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in repojack-rows.jsonl.enc -out rows.jsonl -pass env:REPOJACK_KEY

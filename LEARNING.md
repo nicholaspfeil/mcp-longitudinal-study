@@ -313,7 +313,41 @@ Format: **concept** — why it matters here — where to start.
 
 ---
 
-## Session 20 - 2026-12-23 (a safety limit that went stale)
+## Session 20 - 2026-12-01 (Measurement C: repo-jacking)
+
+- [ ] **Repo-jacking and dangling references** - the general pattern is "a
+  name that something still points at becomes available to a stranger". It
+  also happens with expired domains, deleted S3 buckets and abandoned npm
+  package names. Search *repojacking*, *dependency confusion* and *subdomain
+  takeover*; notice that all three are the same idea.
+
+- [ ] **GraphQL vs REST** - REST is one URL per thing (`/users/acme`); GraphQL
+  is one request that says which fields of which things you want. Read the
+  first page of GitHub's "Forming calls with GraphQL" docs, and look at the
+  query `lookup_owners` builds. Why do the names travel as *variables* and
+  never pasted into the query text? (Hint: SQL injection, which you'll meet
+  with databases.)
+
+- [ ] **Rate limits and batching** - the Actions token gets 1,000 requests an
+  hour. 2,400 one-at-a-time calls = ~2.5 hours; batched 50 per query = ~50
+  queries. Batching is the standard fix whenever per-request cost dominates.
+
+- [ ] **Upper vs lower bounds** - Measurement A can only under-count;
+  `owner_missing` can only over-count. Reporting which direction your error
+  goes is often more honest than pretending there is none. Look up
+  *bounding* in measurement and *sensitivity analysis*.
+
+- [ ] **Symmetric encryption** - one secret key both locks and unlocks
+  (`openssl enc -aes-256-cbc`). Look up AES, and what `-pbkdf2` adds: turning
+  a password into a key slowly, so guessing passwords is expensive.
+
+- [ ] **Confidence intervals for a proportion** - the smoke sample found 2 of
+  30 owners missing. That is "about 7%", but with 30 the honest range is
+  roughly 1-22%. Look up the *Wilson interval*; compute it for 2/30.
+
+---
+
+## Session 21 - 2026-12-23 (a safety limit that went stale)
 
 - [ ] **Limits that are right today and wrong next month** - `MAX_PAGES = 1000`
   was a sensible guard in September (300 pages). The data grew 7% a week and

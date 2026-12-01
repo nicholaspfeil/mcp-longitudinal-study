@@ -896,6 +896,41 @@ keys from fakes, that becomes a public map of probably-live credentials.
 Needs a decision before v3 ships (options: commit only fingerprints and rule,
 keep file paths out of the public repo, or delay publication).
 
+## Session 20 - 2026-12-01 (Measurement C: repo-jacking, scaffolded)
+
+Branch `repojack` (from main; not merged, not pushed). Nicholas asked for a
+weekly repo-jacking measurement: for Tier 2-unreachable GitHub entries, does
+the owner account still exist? Decisions he approved: (1) he writes the
+classifier, `classify_entry` in `scan/repojack.py` (stub; the docstring and
+`tests/test_repojack.py` are the spec), Claude wrote the plumbing; (2) only
+TOTALS are committed, because a per-entry list of missing owners in a public
+repo is a target list, which would break his "disclose privately to the
+MCP Registry maintainers first" rule; (3) the class is `owner_missing`, an
+upper bound, not "jackable", since GitHub retires some names and we can't
+test registrability without registering (never). Two corrections Claude
+made while building, flagged for Nicholas: the Actions token allows 1,000
+REST calls an hour, not 5,000, so lookups use GraphQL batches of 50 (~130
+queries, not ~5 hours); and artifacts of a public repo are downloadable by
+any signed-in user, so the per-entry rows are encrypted with a
+`REPOJACK_KEY` secret, and with no secret set they are deleted. Wiring: its
+own workflow `repojack.yml` (runs after a successful repo check, plus manual
+and push-smoke), runs the tests first, commits `data/repojack/totals-*.json`,
+own healthcheck `HEALTHCHECK_URL_REPOJACK`. `repo-check.yml` and `data/`
+untouched. 38 tests: 15 plumbing green, 23 classifier red until he writes it;
+all 38 pass against a throwaway reference (not committed). Local smoke
+(REST, unauthenticated, reference classifier, 11-30 Tier 2 file): 3,829
+unreachable, 3,815 on GitHub, 2,389 distinct owners, 1 with an unregistrable
+name; first 25 entries (10 owners): 1 `owner_missing`, 24
+`repo_missing_owner_exists`, canary redirect detected. Random 30 owners: 2
+missing (~7%, CI ~1-22%), so expect very roughly 20-500 missing owners.
+Not covered: renamed accounts that still redirect (Tier 2 sees them as
+alive), the textbook case; possible later measurement. GraphQL path tested
+only with fakes, not yet against GitHub. Open: Nicholas writes
+`classify_entry`; Claude reviews; set secrets `REPOJACK_KEY` (and
+`HEALTHCHECK_URL_REPOJACK`); push branch (push-smoke runs, limit 50, no
+commit); merge with his OK; draft the private report to the registry
+maintainers before any per-entry data is published.
+
 ## Session 19 - 2026-11-29 (Measurement A: security contact, scaffolded)
 
 Branch `security-contact` (from main; not merged, nothing pushed to main).
@@ -927,7 +962,7 @@ on Actions (limit 5, commit off); merge with his OK. Also still open: branch
 paths in findings; merging A and v3 together saves one full re-scan.
 Measurement B not started (investigation first, after A is merged).
 
-## Session 20 - 2026-12-23 (registry outgrew the page limit)
+## Session 21 - 2026-12-23 (registry outgrew the page limit)
 
 **The 2026-12-21 registry snapshot failed, and so did a manual re-run on
 12-23.** Cause: `MAX_PAGES = 1000` in `scan/fetch_registry.py`, a rail meant

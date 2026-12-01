@@ -53,6 +53,34 @@ appears in published code and how long it remains.
 servers are not called out by name in any public output without a specific,
 separately considered reason.
 
+## Repo-jacking measurement (Measurement C, from 2026-12-01)
+
+**What it is.** A registry entry points at `github.com/<owner>/<repo>`. If
+the owner account is deleted, anyone can register that username, recreate the
+repo, and serve their own code to everyone who installs from the entry. We
+measure how many entries are in that state and how it changes week to week.
+
+**Never register, claim or create.** We never register, claim, reserve or
+create any GitHub account, organization or repository name we find, for any
+reason, including "to protect it" or "to confirm it is free". Doing so is the
+attack itself. We only ask GitHub's public API whether a name exists.
+
+**Responsible disclosure first.** Findings are reported privately to the MCP
+Registry maintainers before anything about them is published. Until that
+report is made and they have had a reasonable time to respond:
+- only **totals** are committed (`data/repojack/totals-*.json`); no owner,
+  repository or server name appears in this repository, in run logs or in
+  any public output;
+- per-entry rows exist only encrypted (run artifact, `REPOJACK_KEY` secret),
+  because artifacts and logs of a public repository are readable by anyone
+  signed in to GitHub;
+- the code refuses to write per-entry rows under `data/`.
+
+**Honest about limits.** `owner_missing` is an upper bound: GitHub permanently
+retires some names, and we cannot test registrability without registering.
+Renamed accounts whose old URLs still redirect are not seen at all (Tier 2
+finds them reachable), so the classic case is under-counted.
+
 ## Possible future extension, not currently in scope
 
 **Tier 2.5 — sandboxed dynamic analysis.** Cloning an open-source server and
