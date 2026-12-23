@@ -895,3 +895,23 @@ repo + file + rule for every match, publicly. Once v3 separates real-looking
 keys from fakes, that becomes a public map of probably-live credentials.
 Needs a decision before v3 ships (options: commit only fingerprints and rule,
 keep file paths out of the public repo, or delay publication).
+
+## Session 20 - 2026-12-23 (registry outgrew the page limit)
+
+**The 2026-12-21 registry snapshot failed, and so did a manual re-run on
+12-23.** Cause: `MAX_PAGES = 1000` in `scan/fetch_registry.py`, a rail meant
+to stop an infinite loop. The registry grows ~7,000 entries (~70 pages) a
+week: 92,839 entries (929 pages) on 12-15, past 100,000 by 12-21, so the walk
+hit the rail at page 1,000 and raised, throwing away 1,000 good pages. The
+step log's failing line, 1,023, about one line per page, gave it away. Fix
+(branch `fix-max-pages`, written by Claude): `MAX_PAGES = 10_000`, plus a
+`::warning::` at 5,000 pages, shown on the run page, because the 120-minute
+job timeout becomes the real limit at ~6,700 pages. New
+`tests/test_fetch_registry.py` (5 tests, fake registry, no network) fails on
+the old value. **Gap:** no snapshot for the week of 12-21; the first good
+snapshot after merging is observed whenever it runs, so the 12-15 -> next
+interval is wider than a week and Tier 1 events in it are interval-censored.
+snapshot.yml, data/ and the schedule untouched. Not on main until Nicholas
+OKs the push. Other state: `rules-v3` and `security-contact` still waiting
+on him; a local-only `repojack` branch (Measurement C, from 12-01) was never
+pushed.

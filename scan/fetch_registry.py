@@ -33,7 +33,17 @@ USER_AGENT = (
 
 PAGE_SIZE = 100          # tune after you find out what the API actually allows
 SLEEP_BETWEEN_PAGES = 1.0  # seconds. We are never in a hurry.
-MAX_PAGES = 1000         # safety rail against an infinite loop
+# Safety rail against an infinite loop. NOT a size estimate: the repeated-
+# cursor check in fetch_all_servers() is what actually catches a stuck walk.
+#
+# Was 1000 until 2026-12-23. The registry grows ~7,000 entries (~70 pages) a
+# week; on 12-15 a walk took 929 pages, and on 12-21 the real walk passed 1000,
+# so the rail killed a healthy run and that week's snapshot was lost (session
+# 20). 10,000 pages = 1,000,000 entries: years of headroom at today's growth.
+# Long before that, the job's 120-minute timeout (snapshot.yml) is the real
+# limit: ~1.06 s per page means ~6,700 pages. WARN_PAGES flags both early.
+MAX_PAGES = 10_000
+WARN_PAGES = 5_000
 
 # A full walk is ~300 requests. Run weekly for a year that is ~15,700 requests
 # against a free public API with no SLA, so a transient failure is not a risk
@@ -136,6 +146,12 @@ def fetch_all_servers(updated_since: str | None = None) -> list[dict]:
 
         seen_cursors.add(next_cursor)
         cursor = next_cursor
+
+        # A "::warning::" line shows on the run's page in GitHub, so a limit
+        # coming closer is visible weeks before it breaks a run. Printed once.
+        if page_count == WARN_PAGES:
+            print(f"::warning::Registry walk passed {WARN_PAGES} pages. Raise "
+                  f"MAX_PAGES / the job timeout before they are reached.")
 
         time.sleep(SLEEP_BETWEEN_PAGES)
 

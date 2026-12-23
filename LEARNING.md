@@ -262,3 +262,16 @@ Format: **concept** — why it matters here — where to start.
   people's code will download attack examples too (prompt-injection corpora,
   exploit test cases). Antivirus is right to flag them. The fix is *where* you
   run the work (a throwaway CI machine), not turning protection off.
+
+---
+
+## Session 20 - 2026-12-23 (a safety limit that went stale)
+
+- [ ] **Limits that are right today and wrong next month** - `MAX_PAGES = 1000`
+  was a sensible guard in September (300 pages). The data grew 7% a week and
+  passed it in December. Any hard-coded number about *size* (page limits,
+  timeouts, file-size caps, the 100 MB push limit from session 16) needs
+  either a lot of headroom or a warning before it's reached. Look up
+  *capacity planning* and *growth rates*: at +70 pages/week, how many weeks
+  until the 120-minute job timeout? Work it out from the comment in
+  `scan/fetch_registry.py`.
