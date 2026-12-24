@@ -1,0 +1,67 @@
+name: Weekly analysis
+
+# Regenerates docs/results.md (analysis/report.py) after each credential scan.
+# Reads data/ only and commits one Markdown file of totals: no repository,
+# file or credential is named in it. Clones nothing, calls no API.
+
+on:
+  workflow_run:
+    workflows: ["Weekly credential scan"]
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: analysis
+  cancel-in-progress: false
+
+jobs:
+  report:
+    # A failed scan still commits its completed shards, so analyse anyway;
+    # only skip when the scan was cancelled before producing anything.
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion != 'cancelled'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          # On workflow_run, take main as it is NOW, including the scan commit.
+          ref: ${{ github.event_name == 'workflow_run' && 'main' || '' }}
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - run: pip install -r requirements.txt
+
+      - name: Analysis tests
+        run: python -m unittest tests.test_survival tests.test_timeline -v
+
+      - name: Build the report
+        run: python -m analysis.report
+
+      - name: Commit the report
+        run: |
+          git config user.name  "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/results.md
+          if git diff --staged --quiet; then
+            echo "Nothing new to commit."
+            exit 0
+          fi
+          git commit -m "Weekly analysis report"
+          for attempt in 1 2 3 4 5; do
+            if git push; then
+              echo "Pushed on attempt $attempt."
+              exit 0
+            fi
+            echo "Push rejected; rebasing onto origin/main and retrying."
+            git pull --rebase --autostash origin main || exit 1
+            sleep $((attempt * 3))
+          done
+          echo "Could not push after 5 attempts."
+          exit 1
