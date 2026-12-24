@@ -53,15 +53,34 @@ document is a standing rule, not a preference.
 ## Repository layout
 
 ```
+scan/               the weekly measurements (all run on GitHub Actions)
+  fetch_registry.py   Tier 1: registry snapshot          (snapshot.yml, Mon)
+  check_repos.py      Tier 2: repository liveness        (repo-check.yml, Mon)
+  run_scan.py         Tier 3: clone + scan each live repo (scan.yml, Tue)
+  detect.py             credential detector (RULES_VERSION)
+  contact.py            Measurement A: security contact (CONTACT_VERSION)
+  repojack.py         Measurement C: repo-jacking exposure (repojack.yml)
+  precision_audit.py  detector false-positive audit       (precision-audit.yml)
+analysis/           survival analysis: timelines, Kaplan-Meier, log-rank, report
+data/               the dataset: append-only, timestamped JSON Lines
+tests/              unittest suite; every workflow runs it first
 docs/
-  domain-notes.md   background: registries, prior work, what's fetchable
-  ethics.md         scope rules — read before adding any data source
-  sessions.md       running log of decisions
+  results.md          current results, regenerated weekly (analysis.yml)
+  paper/draft.md      working paper draft
+  scan-schema.md      every output field, and when it was added
+  measurement-b-plan.md  tool-description poisoning: investigation and plan
+  ethics.md           scope rules - read before adding any data source
+  sessions.md         running log of decisions
+  next-step.md        what to do next, start here
 CLAUDE.md           working agreement for AI collaboration on this repo
 LEARNING.md         concepts to study independently, logged as they arise
 ```
 
 ## Status
 
-Early. Currently characterising the sampling frame before committing to a
-storage schema.
+Collecting since September 2026, unattended. Registry snapshots weekly from
+2026-09-08, repository liveness from 2026-09-13, credential scans from
+2026-11-17 (rules v3 and Measurement A from 2026-12-29), repo-jacking totals
+from 2026-12-28. Results so far: [`docs/results.md`](docs/results.md).
+Paper draft: [`docs/paper/draft.md`](docs/paper/draft.md). Measurement B
+(tool-description poisoning) is planned, not built.

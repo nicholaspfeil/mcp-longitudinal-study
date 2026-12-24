@@ -981,3 +981,33 @@ snapshot.yml, data/ and the schedule untouched. Not on main until Nicholas
 OKs the push. Other state: `rules-v3` and `security-contact` still waiting
 on him; a local-only `repojack` branch (Measurement C, from 12-01) was never
 pushed.
+
+**Later the same session: "complete the project to its fullest".** Claude
+asked the open questions first; Nicholas's answers (2026-12-23):
+(1) merge finished, tested branches to main without asking each time;
+(2) **Claude writes all remaining research logic**, marked as such in the
+code; (3) findings stop publishing `file` and `line`; (4) RQ2 is
+**observational only**: nobody is contacted and no key is tested; (5)
+**death rule N = 3** not-found weeks in a row; (6) **fixed = absent 2
+observed weeks in a row**; (7) scope: ship A and C, investigate B but don't
+build it; (8) deliver analysis code, a weekly report and a paper draft.
+What landed on main, in order: the `MAX_PAGES` fix; rules v3 (rebased);
+the publication change (`run_scan.PUBLISHED_FINDING_FIELDS`); Measurement
+A with its detector (`find_security_contact`, written by Claude); Measurement
+C from the local-only `repojack` branch with `classify_entry` (written by
+Claude), whose push smoke test passed on Actions; `docs/measurement-b-plan.md`
+(registry has tool descriptions for only 67 of 92,839 entries; in the four
+safe repos 137 of 140 tool descriptions are string literals, an upper bound;
+census proposed first); and `analysis/` (Kaplan-Meier and log-rank in plain
+Python, checked against the Freireich 1963 textbook data; `lifelines` was
+NOT added because its compiled dependencies don't build on Nicholas's
+Windows ARM laptop, and the same is true of PyYAML), with `analysis.yml`
+regenerating `docs/results.md` after every scan, and `docs/paper/draft.md`.
+The analysis found and fixed an **immortal time bias** in its first version:
+weeks before the first scan were being counted as observed. First results
+(rules v2, source paths, upper bounds): 1.2% of observed repos carry a
+leak; 479 leaks, 5 fixed in five weeks; KM 98.9% unfixed at 28 days. The
+12-29 scan re-scans all ~16,300 live repos once (v3 plus contact v1). 141
+tests. Still Nicholas's: re-run the registry snapshot (the 12-21 gap stays
+open until one succeeds); secrets `REPOJACK_KEY`, `HEALTHCHECK_URL_REPOJACK`
+and, if missing, `HEALTHCHECK_URL_SCAN`.

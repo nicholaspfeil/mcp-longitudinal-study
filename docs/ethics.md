@@ -108,3 +108,17 @@ code.
 
 The default answer is the less intrusive one. Nothing in this project is
 urgent enough to justify the other choice.
+
+## Decisions of 2026-12-23 (session 21)
+
+- **Observational only.** The study never contacts a maintainer, the
+  registry or a key's issuer about an individual finding, and never tests
+  whether a key works. RQ2 compares repositories that do and don't publish
+  a disclosure channel; it doesn't create disclosures. A study that notifies
+  owners would be an intervention on people and would need ethics-board
+  (IRB) review first.
+- **Findings publish no location.** From 2026-12-23, findings lines carry
+  repository, rule, fingerprint and `path_class`, but no file path or line.
+  Older lines are not rewritten (append-only).
+- **Reports are totals only**: `docs/results.md`, `docs/audits/` and the
+  repo-jacking totals never name a repository, file or credential.

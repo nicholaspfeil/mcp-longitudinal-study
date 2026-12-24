@@ -357,3 +357,34 @@ Format: **concept** — why it matters here — where to start.
   *capacity planning* and *growth rates*: at +70 pages/week, how many weeks
   until the 120-minute job timeout? Work it out from the comment in
   `scan/fetch_registry.py`.
+
+---
+
+## Session 21 - 2026-12-23 (the analysis)
+
+- [ ] **Immortal time bias** - the first version of `analysis/timeline.py`
+  counted September weeks as "observed" for any repo whose November commit
+  already existed in September. Only repos that changed nothing could be
+  seen that way, so every early leak looked unfixed. Look up "immortal time
+  bias" (a famous example is studies of Oscar winners' lifespans), and
+  explain to yourself why starting the clock at the first scan fixes it.
+
+- [ ] **Validating statistics code against a known answer** -
+  `tests/test_survival.py` checks our Kaplan-Meier and log-rank code
+  against the Freireich (1963) leukaemia data, whose answers are printed in
+  textbooks. Whenever you write a statistical method yourself, find a
+  published example and reproduce it first. Work the 6-MP curve by hand:
+  S(6) = 1 - 3/21 = 0.857, S(7) = 0.857 x (1 - 1/17) ...
+
+- [ ] **Observational vs interventional studies, and IRBs** - watching
+  public repositories is observational. Emailing maintainers about their
+  leaked keys and measuring how fast they react would be an *intervention*
+  on people, which universities require an Institutional Review Board to
+  approve first. Look up your university's IRB and what "human subjects
+  research" means; RQ2's design depends on it.
+
+- [ ] **Compiled dependencies** - `lifelines` (via scipy) and PyYAML failed
+  to install on a Windows ARM laptop because no pre-built "wheel" exists
+  for that platform, so pip tries to compile C code. Look up Python wheels,
+  `manylinux`, and why a pure-Python implementation is sometimes the more
+  durable choice for a 12-month project.

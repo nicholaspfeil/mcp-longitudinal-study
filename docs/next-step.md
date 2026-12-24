@@ -1,55 +1,58 @@
 # NEXT STEP - read this first when you sit down
 
-*Last updated 2026-11-29 (session 19). Unfamiliar word? Check `docs/glossary.md`.*
+*Last updated 2026-12-23 (session 21). Unfamiliar word? Check `docs/glossary.md`.*
 
 ---
 
 ## Where things are
 
-| | what | when (UTC) | state |
-|---|---|---|---|
-| Tier 1 | registry snapshot (`snapshot.yml`) | Mondays 07:17 | running, green |
-| Tier 2 | repo liveness check (`repo-check.yml`) | Mondays 08:23 | running, green |
-| Tier 3 | credential scan (`scan.yml`) | Tuesdays 06:41 | running, rules v2 |
-| audit | precision audit (`precision-audit.yml`) | manual / on push | first report in `docs/audits/` |
-| alarm | healthchecks.io, one check per job | - | is `HEALTHCHECK_URL_SCAN` set? check |
+Everything below runs on GitHub Actions, unattended. Nothing runs on your
+laptop (session 17).
 
-Full scans run **only on GitHub Actions** (session 17, the Defender incident).
-Locally: `python -m scan.run_scan --repos-file tests/safe_repos.txt`.
+| workflow | what | when (UTC) |
+|---|---|---|
+| `snapshot.yml` | Tier 1: registry snapshot | Mon 07:17 |
+| `repo-check.yml` | Tier 2: repository liveness | Mon 08:23 |
+| `repojack.yml` | Measurement C totals | after each repo check |
+| `scan.yml` | Tier 3: credentials (rules v3) + Measurement A (contact v1) | Tue 06:41 |
+| `analysis.yml` | regenerates `docs/results.md` | after each scan |
+| `precision-audit.yml` | detector false-positive audit | manual / on change |
 
-## Open branches (not on main)
+Current results: `docs/results.md`. Paper draft: `docs/paper/draft.md`.
 
-- **`security-contact`** - Measurement A. Waiting on Nicholas to write
-  `find_security_contact` in `scan/contact.py`.
-- **`rules-v3`** - credential rules v3 (~92% of v2 matches were fake).
-  Waiting on the publication decision below.
+## Do next (Nicholas)
 
-## Do next
+1. **Re-run the registry snapshot** if it hasn't succeeded since
+   2026-12-21: Actions -> *Weekly registry snapshot* -> Run workflow. The
+   page-limit bug that broke it is fixed on main (`MAX_PAGES`).
+2. **Secrets** (Settings -> Secrets and variables -> Actions):
+   `REPOJACK_KEY` (any long random string: encrypts per-entry repo-jacking
+   rows; without it they are deleted, totals still work),
+   `HEALTHCHECK_URL_REPOJACK`, and `HEALTHCHECK_URL_SCAN` if it isn't set.
+3. **After Tue 2026-12-29:** the first full re-scan under rules v3 and
+   Measurement A (~16,300 repos, ~20 min). Check the run is green and that
+   *Weekly analysis* ran after it.
+4. **Read the code Claude wrote for you** (session 21): `scan/contact.py`,
+   `classify_entry` in `scan/repojack.py`, `analysis/`. You should be able to
+   explain each line; LEARNING.md has the concepts.
 
-1. **Write `find_security_contact`** (`scan/contact.py`, on branch
-   `security-contact`). The docstring is the spec; run
-   `python -m unittest tests.test_contact -v` until all pass. ~35-50 lines.
-2. Claude reviews it. Then a smoke run: push the branch, Actions -> *Weekly
-   credential scan* -> Run workflow on `security-contact`, `limit` = 5,
-   **untick commit**.
-3. **Decide the publication question** (needed before v3 merges): should the
-   public findings files keep `file` and `line`? Recommended: keep
-   fingerprint, rule and `path_class`; drop file path and line.
-4. Merge A (and ideally v3 in the same week: one full re-scan, ~20 min,
-   instead of two).
-5. Then Measurement B (tool-description poisoning): investigation first,
-   where do tool definitions live, before any code.
+## Later
 
-## When the alarm emails you
+- After 3 weeks of v3 data (~2027-01-12) the report switches to v3
+  automatically. Then update the numbers in the paper draft from
+  `docs/results.md`.
+- Run the precision audit again under v3 (Actions -> *Precision audit*).
+- Measurement B: start with the census in `docs/measurement-b-plan.md`.
+- RQ3 beyond the frozen panel: scanning newly registered servers.
 
-Re-run the failed workflow **the same day** (Actions -> the run -> Re-run
-jobs). Read the failing step's log first. A registry snapshot can't be taken
-retroactively, so a run that isn't repeated is a permanent gap. That's how
-the 10-12 snapshot was lost.
+## When an alarm emails you
 
-## Still undecided (research decisions, yours)
+Re-run the failed workflow **the same day**, after reading the failing
+step's log. A missed registry snapshot can't be taken afterwards: that is
+how the 10-12 and 12-21 gaps happened.
 
-- death rule: how many unreachable weeks in a row count as dead (N)
-- what counts as "fixed": removed from HEAD, or revoked?
-- what to do about live keys we find (ethics + RQ2)
-- publishing file paths in findings (above)
+## Decided (2026-12-23)
+
+Death = 3 not-found weeks in a row. Fixed = absent 2 observed weeks in a
+row. Observational only: nobody is contacted, no key is tested. Findings
+publish no file or line.
