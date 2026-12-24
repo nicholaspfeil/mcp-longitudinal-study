@@ -39,11 +39,18 @@ Status meanings:
 | field | meaning |
 |---|---|
 | `repository_url`, `observed_at` | link to exactly one scan line |
-| `file` | path relative to repo root |
-| `line` | 1-based line number (for humans; not part of identity) |
+| `file` | path relative to repo root. **Written only until 2026-12-22**, see below |
+| `line` | 1-based line number. **Written only until 2026-12-22**, see below |
 | `rule` | key from `detect.RULES` |
 | `match_sha256` | fingerprint of the match; the credential itself is never stored |
 | `path_class` | rules v3+: `test`, `eval`, `example` or `source` (`detect.path_class`). Missing on v1/v2 lines. A label, never a filter: analysis chooses. |
+
+**From 2026-12-23 (session 21), findings lines no longer contain `file` or
+`line`.** Rules v3 removes the fakes, so file + line on this public repo would
+point straight at probably-live keys. The detector still computes them (it
+needs the path for `path_class`); `scan.run_scan.PUBLISHED_FINDING_FIELDS`
+decides what is written. Older lines keep both fields: append-only, nothing is
+rewritten.
 
 Facts about the scan (commit, rules version, status) live only on the scan
 line, never copied into findings, so the two files cannot disagree.

@@ -55,6 +55,20 @@ CLONE_TIMEOUT_SECONDS = 180
 # clones at most. Not a hurry; the study runs for a year.
 WORKERS_PER_SHARD = 3
 
+# What a findings line PUBLISHES (decided 2026-12-23, session 21). The
+# detector still knows the file and line -- it needs the path for path_class
+# -- but they are not written out. With rules v3 removing the fakes, file +
+# line on a public repo would be a directory of probably-live keys. The
+# analysis needs only repo, rule, fingerprint and location class.
+PUBLISHED_FINDING_FIELDS = ("rule", "match_sha256", "path_class")
+
+
+def published_finding(url: str, observed_at: str, finding: dict) -> dict:
+    """One findings line as written to data/scans/. No file, no line."""
+    return {"repository_url": url, "observed_at": observed_at,
+            **{k: finding.get(k) for k in PUBLISHED_FINDING_FIELDS}}
+
+
 GIT_ENV = {
     **os.environ,
     "GIT_HTTP_USER_AGENT": USER_AGENT,
@@ -185,7 +199,7 @@ def scan_one(url: str) -> tuple[dict, list[dict]]:
         line["n_findings"] = len(found)
         # Only the link fields plus what scan_text returned. Facts about the
         # scan (commit, rules version) live on the scan line alone.
-        findings = [{"repository_url": url, "observed_at": observed_at, **f} for f in found]
+        findings = [published_finding(url, observed_at, f) for f in found]
 
     except subprocess.TimeoutExpired:
         line["status"] = "timeout"

@@ -61,5 +61,17 @@ class WhereItRuns(unittest.TestCase):
         self.assertTrue(all(u.startswith("https://github.com/") for u in urls))
 
 
+class PublishedFindings(unittest.TestCase):
+    """Session 21: public findings carry no file path and no line number."""
+
+    def test_no_file_or_line(self):
+        row = run_scan.published_finding("u", "t", {
+            "file": "config/prod.env", "line": 12, "rule": "aws_access_key_id",
+            "match_sha256": "ab" * 32, "path_class": "source"})
+        self.assertEqual(set(row), {"repository_url", "observed_at", "rule",
+                                    "match_sha256", "path_class"})
+        self.assertNotIn("config/prod.env", repr(row))
+
+
 if __name__ == "__main__":
     unittest.main()
