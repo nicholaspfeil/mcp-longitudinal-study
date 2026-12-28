@@ -1,0 +1,39 @@
+{
+  "observed_at": "2026-12-28T19:30:56.403744+00:00",
+  "repojack_version": 1,
+  "mode": "graphql",
+  "state_file": "repos-20261228T191525Z.jsonl",
+  "state_observed_at": "2026-12-28T19:15:25.440808+00:00",
+  "entries_in_state": 23367,
+  "unreachable_in_state": 4097,
+  "skipped_not_github": 15,
+  "limit": null,
+  "checked": 4082,
+  "owners_looked_up": 2471,
+  "counts": {
+    "owner_missing": 503,
+    "owner_name_invalid": 1,
+    "repo_missing_owner_exists": 3563,
+    "redirected": 0,
+    "ok": 15,
+    "error": 0
+  },
+  "owner_missing_unique_owners": 233,
+  "by_tier2_reason": {
+    "auth_wanted": {
+      "owner_missing": 7
+    },
+    "not_found": {
+      "repo_missing_owner_exists": 3561,
+      "owner_missing": 496,
+      "owner_name_invalid": 1
+    },
+    "other": {
+      "ok": 15,
+      "repo_missing_owner_exists": 2
+    }
+  },
+  "canary_redirect_followed": true,
+  "api_requests": 112,
+  "elapsed_seconds": 192.7
+}
